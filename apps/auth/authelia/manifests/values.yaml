@@ -142,6 +142,18 @@ configMap:
         grafana:
           id_token: [ email, name, groups, preferred_username ]
 
+      # Per-client login restrictions (OIDC clients bypass access_control).
+      # A flat subject list matches if ANY entry matches (the chart schema
+      # rejects the nested list-of-lists AND form).
+      authorization_policies:
+        bookstack:
+          default_policy: 'deny'
+          rules:
+            - policy: 'two_factor'
+              subject:
+                - 'group:bookstack'
+                - 'group:admin'
+
       # CLIENTS HERE
       clients:
         # nextcloud
@@ -315,6 +327,32 @@ configMap:
           scopes:
             - 'openid'
             - 'email'
+          response_types:
+            - 'code'
+          grant_types:
+            - 'authorization_code'
+          access_token_signed_response_alg: 'none'
+          userinfo_signed_response_alg: 'none'
+          token_endpoint_auth_method: 'client_secret_post'
+
+        # bookstack (wiki.wrenspace.dev, public via Cloudflare tunnel). Login is
+        # limited to group:bookstack / group:admin by the 'bookstack'
+        # authorization policy above; BookStack maps groups to roles.
+        - client_id: 'bookstack'
+          client_name: 'BookStack'
+          claims_policy: 'legacy'
+          client_secret: { path: /secrets/client-secrets/bookstack.secret.txt }
+          public: false
+          authorization_policy: 'bookstack'
+          require_pkce: true
+          pkce_challenge_method: 'S256'
+          redirect_uris:
+            - 'https://wiki.wrenspace.dev/oidc/callback'
+          scopes:
+            - 'openid'
+            - 'profile'
+            - 'email'
+            - 'groups'
           response_types:
             - 'code'
           grant_types:
