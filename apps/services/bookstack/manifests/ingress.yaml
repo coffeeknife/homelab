@@ -1,0 +1,35 @@
+# LAN/tailnet path: unbound split-horizons *.wrenspace.dev to traefik-lxc,
+# which terminates TLS with the wildcard cert. The public path is the
+# Cloudflare tunnel (tunnelbinding.yaml), which hits the Service directly and
+# does not pass through this Ingress. No forward-auth middleware: BookStack
+# authenticates itself against Authelia over OIDC.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bookstack
+  namespace: bookstack
+  labels:
+    app.kubernetes.io/name: bookstack
+    app.kubernetes.io/part-of: services
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-hsts@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "BookStack"
+    gethomepage.dev/group: "Services"
+    gethomepage.dev/icon: "bookstack"
+    gethomepage.dev/description: "Wiki"
+    gethomepage.dev/href: "https://wiki.wrenspace.dev"
+    gethomepage.dev/weight: "45"
+spec:
+  rules:
+    - host: wiki.wrenspace.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bookstack
+                port:
+                  name: http

@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookstack
+  namespace: bookstack
+  labels:
+    app: bookstack
+    app.kubernetes.io/name: bookstack
+    app.kubernetes.io/part-of: services
+  annotations:
+    secret.reloader.stakater.com/reload: "mariadb-secret,bookstack-secrets"
+spec:
+  replicas: 1
+  # Recreate: never let two pods run Laravel migrations against the DB at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bookstack
+  template:
+    metadata:
+      labels:
+        app: bookstack
+        app.kubernetes.io/name: bookstack
+    spec:
+      containers:
+        - name: bookstack
+          image: linuxserver/bookstack:v26.12-ls304
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "America/Chicago"
+            - name: APP_URL
+              value: "https://wiki.wrenspace.dev"
+            # Only reachable via traefik-lxc (LAN) or cloudflared (public), both
+            # of which set X-Forwarded-*; trust them so scheme/IP are correct.
+            - name: APP_PROXIES
+              value: "*"
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookstack-secrets
+                  key: APP_KEY
+            - name: DB_HOST
+              value: "mariadb-port.mariadb-sys.svc.cluster.local"
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              value: "bookstack"
+            - name: DB_USERNAME
+              value: "bookstack"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mariadb-secret
+                  key: password
+            # --- Authelia OIDC (client "bookstack" in apps/auth/authelia) ---
+            - name: AUTH_METHOD
+              value: "oidc"
+            # Skip BookStack's own "Login with Authelia" button page.
+            - name: AUTH_AUTO_INITIATE
+              value: "true"
+            - name: OIDC_NAME
+              value: "Authelia"
+            - name: OIDC_DISPLAY_NAME_CLAIMS
+              value: "name"
+            - name: OIDC_CLIENT_ID
+              value: "bookstack"
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bookstack-secrets
+                  key: OIDC_CLIENT_SECRET
+            - name: OIDC_ISSUER
+              value: "https://auth.wrenspace.dev"
+            - name: OIDC_ISSUER_DISCOVER
+              value: "true"
+            - name: OIDC_ADDITIONAL_SCOPES
+              value: "groups"
+            # LLDAP group "admin" lands on BookStack's Admin role by name match.
+            # Other roles are matched via each role's "External Authentication
+            # IDs" field (e.g. Editor <- bookstack), set once in the UI.
+            - name: OIDC_USER_TO_GROUPS
+              value: "true"
+            - name: OIDC_GROUPS_CLAIM
+              value: "groups"
+            - name: OIDC_REMOVE_FROM_GROUPS
+              value: "false"
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          # /status checks DB, cache and session; first boot runs migrations
+          # over NFS, so give startup plenty of room.
+          startupProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: bookstack-config

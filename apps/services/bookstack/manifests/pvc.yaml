@@ -1,0 +1,18 @@
+# linuxserver /config: uploaded images + attachments (www/uploads, storage),
+# plus the generated nginx/php config. NFS-backed so content survives the node
+# and is on the usual backup path; page text itself lives in MariaDB.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bookstack-config
+  namespace: bookstack
+  labels:
+    app.kubernetes.io/name: bookstack
+    app.kubernetes.io/part-of: services
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: vulcan-nfs
+  resources:
+    requests:
+      storage: 10Gi

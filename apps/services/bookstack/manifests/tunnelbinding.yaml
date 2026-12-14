@@ -1,0 +1,25 @@
+# Public exposure for wiki.wrenspace.dev via the shared cloudflared
+# ClusterTunnel. Safe to publish from day one (unlike Zipline): with
+# AUTH_METHOD=oidc BookStack has no local login form, so the seeded
+# admin@admin.com account cannot be used and every login goes through
+# Authelia (two_factor, restricted to group:bookstack / group:admin).
+# cloudflared hits the Service directly; this path does not traverse Traefik.
+apiVersion: networking.cfargotunnel.com/v1alpha1
+kind: TunnelBinding
+metadata:
+  name: bookstack-binding
+  namespace: bookstack
+  labels:
+    app.kubernetes.io/name: bookstack
+    app.kubernetes.io/part-of: services
+subjects:
+  - kind: Service
+    name: bookstack
+    spec:
+      fqdn: wiki.wrenspace.dev
+      protocol: https
+      target: http://bookstack.bookstack.svc.cluster.local:80
+tunnelRef:
+  kind: ClusterTunnel
+  name: cluster-tunnel
+  disableDNSUpdates: false

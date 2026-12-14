@@ -1,0 +1,15 @@
+# DB password, generated in-cluster by the mittwald secret-generator and shared
+# with the mariadb-operator User below. APP_KEY and the OIDC client secret live
+# in app-secrets.yaml (SealedSecret) because they must survive a namespace
+# rebuild unchanged: APP_KEY encrypts data at rest, and the OIDC secret has to
+# match the hash registered in Authelia.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mariadb-secret
+  namespace: bookstack
+  labels:
+    app.kubernetes.io/name: bookstack
+    app.kubernetes.io/part-of: services
+  annotations:
+    secret-generator.v1.mittwald.de/autogenerate: password
