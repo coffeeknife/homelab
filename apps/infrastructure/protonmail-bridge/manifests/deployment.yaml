@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: protonmail-bridge
-          image: ghcr.io/videocurio/proton-mail-bridge:latest
+          image: ghcr.io/videocurio/proton-mail-bridge:v3.24.2
           ports:
             - containerPort: 143
               name: imap
