@@ -34,6 +34,23 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "Self-built images: npm bumps in their Dockerfiles need a manual rebuild/push, so never automerge",
+      "matchFileNames": [
+        "apps/**/service/Dockerfile"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "homepage background URL is not an image",
+      "matchFileNames": [
+        "apps/services/homepage/manifests/values.yaml"
+      ],
+      "matchManagers": [
+        "helm-values"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
@@ -47,6 +64,43 @@
         "image:\\s*\\n\\s*repository:\\s*(?<depName>[^\\s]+)\\s*\\n\\s*tag:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Container images inside JSON strings embedded in YAML (e.g. ClusterTunnel deployPatch)",
+      "managerFilePatterns": [
+        "/^apps/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\"image\"\\s*:\\s*\"(?<depName>[^\":@\\s]+(?::\\d+/[^\":@\\s]+)?):(?<currentValue>[^\"@\\s]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "npm packages pinned in `npm install` lines of Dockerfiles",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile[^/]*$/"
+      ],
+      "matchStrings": [
+        "\\s(?<depName>(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*)@(?<currentValue>\\d+\\.\\d+\\.\\d+[^\\s\\\\]*)"
+      ],
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Tag-only Helm values annotated with a `# renovate:` comment",
+      "managerFilePatterns": [
+        "/values.*\\.yaml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*tag:\\s*[\"']?(?<currentValue>[^\"'\\s]+)"
+      ]
     }
-  ]
+  ],
+  "flux": {
+    "managerFilePatterns": [
+      "/^apps/.+\\.yaml$/"
+    ]
+  }
 }
