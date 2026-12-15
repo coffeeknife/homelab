@@ -1,7 +1,8 @@
 services:
   otbr:
     container_name: thread
-    image: openthread/border-router:latest
+    # No release tags upstream; `main` pinned to the digest running on gallifrey.
+    image: openthread/border-router:main@sha256:bc0b7a987c1b59f9654c451e6326124f9ff3a929cf697702bb1783e629e5016e
     privileged: true
     restart: always
     cap_add:
@@ -24,9 +25,9 @@ services:
 
   matter-server:
     container_name: matter
-    image: ghcr.io/matter-js/python-matter-server:stable
+    image: ghcr.io/matter-js/python-matter-server:8.1.2
     restart: always
-    command: --storage-path /data --paa-root-cert-dir /data/credentials --bluetooth-adapter 0
+    command: --storage-path /data --paa-root-cert-dir /data/credentials --bluetooth-adapter 0 --primary-interface end0
     depends_on:
       - otbr
     security_opt:

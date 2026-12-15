@@ -1,7 +1,7 @@
 services:
   zigbee2mqtt:
     container_name: zigbee2mqtt
-    image: koenkk/zigbee2mqtt
+    image: koenkk/zigbee2mqtt:2.14.4
     volumes:
       - /home/robin/zigbee/data:/app/data
       - /run/udev:/run/udev:ro
