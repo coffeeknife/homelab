@@ -104,6 +104,15 @@ prowlarr:
 flaresolverr:
   enabled: false
 
+# servarr chart 1.5.2 renamed `jellyseerr` to `seerr`. The chart no longer
+# reads the `jellyseerr:` block below (resources, ingress, persistence are all
+# ignored); the running pod is `arr-stack-seerr` on chart defaults. Only the
+# image is pinned here (v3.3.0 = the digest that was running under `latest`).
+seerr:
+  image:
+    repository: ghcr.io/seerr-team/seerr
+    tag: v3.3.0
+
 jellyseerr:
   enabled: true
   resources:
