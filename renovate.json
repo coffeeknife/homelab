@@ -51,6 +51,34 @@
         "helm-values"
       ],
       "enabled": false
+    },
+    {
+      "description": "Nextcloud can't skip majors: propose each major separately (34 before 35)",
+      "matchPackageNames": [
+        "nextcloud"
+      ],
+      "separateMultipleMajor": true
+    },
+    {
+      "description": "linuxserver lidarr has legacy 8.x tags that are not real releases",
+      "matchPackageNames": [
+        "lscr.io/linuxserver/lidarr"
+      ],
+      "allowedVersions": "<8"
+    },
+    {
+      "description": "gallifrey compose stacks are deployed by hand, so never automerge: the PR is the reminder to redeploy",
+      "matchFileNames": [
+        "nixos/hosts/gallifrey/compose/**"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "vsftpd is pinned to a bare digest from the removed `x64` tag; a digest update would swap in `latest` (a different image). Upgrade by hand.",
+      "matchPackageNames": [
+        "forumi0721/alpine-vsftpd"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
