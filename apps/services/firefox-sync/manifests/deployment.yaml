@@ -22,7 +22,9 @@ spec:
     spec:
       containers:
       - name: sync
-        image: crazymax/firefox-syncserver:edge
+        # Upstream is unmaintained: no release tags since 1.8.0 (2021), only `edge`
+        # (last pushed 2023). Pinned by digest so it can never move silently.
+        image: crazymax/firefox-syncserver:edge@sha256:0ef040ba3a761859cde650884905b01125056928b10abf70a58ad2d3fef1c34f
         ports:
         - name: http
           containerPort: 5000
