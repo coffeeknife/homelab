@@ -22,7 +22,10 @@ spec:
             claimName: paperless-consume-v2
       containers:
         - name: vsftpd
-          image: forumi0721/alpine-vsftpd:x64
+          # The `x64` tag no longer exists upstream (replaced by `amd64`, a rebuilt
+          # image). Pinned to the digest that was running under `x64`; moving to
+          # `amd64` is a deliberate upgrade, not a re-pin.
+          image: forumi0721/alpine-vsftpd@sha256:c94e4c84b89f128b979ebd10f4b98accb7d8707cab6590aff9ec03b193ec93bd
           resources:
             requests:
               memory: "64Mi"
