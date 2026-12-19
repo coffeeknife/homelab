@@ -25,6 +25,13 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: kavita-nfs
+        # Shared media export (same as the arr stack), read-only. Only the
+        # comics/books folders Kapowarr and LazyLibrarian fill are mounted.
+        - name: media
+          nfs:
+            server: nas.internal
+            path: "/mnt/birdpool/jellyfin/media"
+            readOnly: true
       containers:
         - name: kavita
           image: jvmilazz0/kavita:0.9.0.2
@@ -46,6 +53,14 @@ spec:
               name: config
             - mountPath: /manga
               name: data
+              readOnly: true
+            - mountPath: /data/comics
+              name: media
+              subPath: comics
+              readOnly: true
+            - mountPath: /data/books
+              name: media
+              subPath: books
               readOnly: true
 ---
 apiVersion: v1
