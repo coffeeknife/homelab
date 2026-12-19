@@ -26,7 +26,8 @@ spec:
           persistentVolumeClaim:
             claimName: kavita-nfs
         # Shared media export (same as the arr stack), read-only. Only the
-        # comics/books folders Kapowarr and LazyLibrarian fill are mounted.
+        # comics/books/manga folders Kapowarr, LazyLibrarian and Suwayomi fill
+        # are mounted.
         - name: media
           nfs:
             server: nas.internal
@@ -61,6 +62,10 @@ spec:
             - mountPath: /data/books
               name: media
               subPath: books
+              readOnly: true
+            - mountPath: /data/manga
+              name: media
+              subPath: manga
               readOnly: true
 ---
 apiVersion: v1
