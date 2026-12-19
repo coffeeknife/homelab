@@ -1,0 +1,155 @@
+# Kapowarr (comics). Not in the servarr chart, so standalone like lidatube.
+# Library: /data/comics on the shared media export (same /data mount as
+# qbittorrent and the arr apps, so imports are same-filesystem moves).
+# /app/db is its SQLite DB; /app/logs and /app/temp_downloads stay off NFS
+# because the image's entrypoint chowns them recursively on every start.
+# Direct downloads are pointed at /data/downloads/kapowarr in its settings.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-stack-kapowarr-nfs
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: kapowarr
+    app.kubernetes.io/part-of: media
+spec:
+  storageClassName: vulcan-nfs
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kapowarr
+  namespace: arr-stack
+  labels:
+    app: kapowarr
+    app.kubernetes.io/name: kapowarr
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kapowarr
+  template:
+    metadata:
+      labels:
+        app: kapowarr
+        app.kubernetes.io/name: kapowarr
+    spec:
+      containers:
+        - name: kapowarr
+          image: mrcas/kapowarr:v1.3.2
+          ports:
+            - name: http
+              containerPort: 5656
+          env:
+            # Matches the arr apps / qbittorrent (1000:1000) on the media export.
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Chicago
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: db
+              mountPath: /app/db
+            - name: logs
+              mountPath: /app/logs
+            - name: temp
+              mountPath: /app/temp_downloads
+            - name: jellyfin-nfs-pvc
+              mountPath: /data
+      volumes:
+        - name: db
+          persistentVolumeClaim:
+            claimName: arr-stack-kapowarr-nfs
+        - name: logs
+          emptyDir: {}
+        - name: temp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: jellyfin-nfs-pvc
+          nfs:
+            server: nas.internal
+            path: "/mnt/birdpool/jellyfin/media"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kapowarr
+  namespace: arr-stack
+  labels:
+    app: kapowarr
+    app.kubernetes.io/name: kapowarr
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app: kapowarr
+  ports:
+    - name: http
+      port: 5656
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kapowarr
+  namespace: arr-stack
+  labels:
+    app: kapowarr
+    app.kubernetes.io/name: kapowarr
+    app.kubernetes.io/part-of: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-forwardauth@kubernetescrd,arr-stack-arr-frames@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: "Arr"
+    gethomepage.dev/name: "Kapowarr"
+    gethomepage.dev/icon: kapowarr
+    gethomepage.dev/description: Comic finder
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: kap.arr.wrenspace.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kapowarr
+                port:
+                  name: http

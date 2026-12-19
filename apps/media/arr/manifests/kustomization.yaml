@@ -8,6 +8,7 @@ resources:
   - pvcs.yaml
   - unpackerr.yaml
   - lidatube.yaml
+  - kapowarr.yaml
   - stream-guard.yaml
   - qbittorrent-helmrelease.yaml
   - organizr-helmrelease.yaml
