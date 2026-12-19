@@ -61,7 +61,10 @@ spec:
               memory: 128Mi
             limits:
               cpu: 500m
-              memory: 512Mi
+              # Direct downloads (GetComics/MediaFire) are written to NFS and
+              # count as dirty page cache against this limit until flushed;
+              # at 512Mi a ~400MB download OOMKilled the pod every restart.
+              memory: 4Gi
           startupProbe:
             httpGet:
               path: /
