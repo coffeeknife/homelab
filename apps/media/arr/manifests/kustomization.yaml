@@ -9,6 +9,7 @@ resources:
   - unpackerr.yaml
   - lidatube.yaml
   - kapowarr.yaml
+  - lazylibrarian.yaml
   - stream-guard.yaml
   - qbittorrent-helmrelease.yaml
   - organizr-helmrelease.yaml

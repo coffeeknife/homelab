@@ -1,0 +1,140 @@
+# LazyLibrarian (ebooks + audiobooks). Not in the servarr chart, so standalone
+# like lidatube. Libraries: /data/books and /data/audiobooks on the shared
+# media export; downloads via qbittorrent into /data/downloads (category
+# "lazylibrarian"); indexers synced from Prowlarr (Apps -> LazyLibrarian).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-stack-lazylibrarian-nfs
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: lazylibrarian
+    app.kubernetes.io/part-of: media
+spec:
+  storageClassName: vulcan-nfs
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lazylibrarian
+  namespace: arr-stack
+  labels:
+    app: lazylibrarian
+    app.kubernetes.io/name: lazylibrarian
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lazylibrarian
+  template:
+    metadata:
+      labels:
+        app: lazylibrarian
+        app.kubernetes.io/name: lazylibrarian
+    spec:
+      containers:
+        - name: lazylibrarian
+          # LinuxServer tags LazyLibrarian by upstream commit; this is the
+          # build "latest" pointed at on 2026-12-18 (digest 0d59180e3405).
+          image: lscr.io/linuxserver/lazylibrarian:9003fc5f-ls422
+          ports:
+            - name: http
+              containerPort: 5299
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Chicago
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 60
+            failureThreshold: 5
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: jellyfin-nfs-pvc
+              mountPath: /data
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: arr-stack-lazylibrarian-nfs
+        - name: jellyfin-nfs-pvc
+          nfs:
+            server: nas.internal
+            path: "/mnt/birdpool/jellyfin/media"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lazylibrarian
+  namespace: arr-stack
+  labels:
+    app: lazylibrarian
+    app.kubernetes.io/name: lazylibrarian
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app: lazylibrarian
+  ports:
+    - name: http
+      port: 5299
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lazylibrarian
+  namespace: arr-stack
+  labels:
+    app: lazylibrarian
+    app.kubernetes.io/name: lazylibrarian
+    app.kubernetes.io/part-of: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-forwardauth@kubernetescrd,arr-stack-arr-frames@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: "Arr"
+    gethomepage.dev/name: "LazyLibrarian"
+    gethomepage.dev/icon: lazylibrarian
+    gethomepage.dev/description: Book & audiobook finder
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: lazy.arr.wrenspace.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lazylibrarian
+                port:
+                  name: http
