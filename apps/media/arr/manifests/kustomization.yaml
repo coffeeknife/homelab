@@ -10,6 +10,7 @@ resources:
   - lidatube.yaml
   - kapowarr.yaml
   - lazylibrarian.yaml
+  - suwayomi.yaml
   - stream-guard.yaml
   - qbittorrent-helmrelease.yaml
   - organizr-helmrelease.yaml

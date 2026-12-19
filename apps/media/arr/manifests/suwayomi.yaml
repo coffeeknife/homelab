@@ -1,0 +1,152 @@
+# Suwayomi (manga). Not in the servarr chart, so standalone like kapowarr /
+# lazylibrarian. Its own sources/extensions do the downloading (no Prowlarr or
+# qbittorrent involvement). Data dir (H2 DB, extensions, server.conf) on its own
+# vulcan-nfs PVC; the downloads folder is the media share's manga/ folder,
+# mounted at Suwayomi's default downloadsPath (<data>/downloads), so chapters
+# land in /mnt/birdpool/jellyfin/media/manga where Kavita reads them
+# (/data/manga, read-only). Settings come from env vars the image's startup
+# script writes into server.conf on every start.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-stack-suwayomi-nfs
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: suwayomi
+    app.kubernetes.io/part-of: media
+spec:
+  storageClassName: vulcan-nfs
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: suwayomi
+  namespace: arr-stack
+  labels:
+    app: suwayomi
+    app.kubernetes.io/name: suwayomi
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: suwayomi
+  template:
+    metadata:
+      labels:
+        app: suwayomi
+        app.kubernetes.io/name: suwayomi
+    spec:
+      securityContext:
+        # Image runs as suwayomi (1000:1000), matching the rest of the stack.
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: suwayomi
+          # v2.4.2373 = the "stable"/"latest" tag on 2026-12-19.
+          image: ghcr.io/suwayomi/suwayomi-server:v2.4.2373
+          ports:
+            - name: http
+              containerPort: 4567
+          env:
+            - name: TZ
+              value: America/Chicago
+            # Kavita reads CBZ (with ComicInfo) far better than loose images.
+            - name: DOWNLOAD_AS_CBZ
+              value: "true"
+            # Authelia forward-auth guards the ingress, like the other arr apps.
+            - name: AUTH_MODE
+              value: none
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              # JVM + downloads written to NFS (dirty page cache counts here;
+              # see the kapowarr OOM, 2026-12-18).
+              memory: 2Gi
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 60
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /home/suwayomi/.local/share/Tachidesk
+            - name: jellyfin-nfs-pvc
+              mountPath: /home/suwayomi/.local/share/Tachidesk/downloads
+              subPath: manga
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: arr-stack-suwayomi-nfs
+        - name: jellyfin-nfs-pvc
+          nfs:
+            server: nas.internal
+            path: "/mnt/birdpool/jellyfin/media"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: suwayomi
+  namespace: arr-stack
+  labels:
+    app: suwayomi
+    app.kubernetes.io/name: suwayomi
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app: suwayomi
+  ports:
+    - name: http
+      port: 4567
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: suwayomi
+  namespace: arr-stack
+  labels:
+    app: suwayomi
+    app.kubernetes.io/name: suwayomi
+    app.kubernetes.io/part-of: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-forwardauth@kubernetescrd,arr-stack-arr-frames@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: "Arr"
+    gethomepage.dev/name: "Suwayomi"
+    gethomepage.dev/icon: suwayomi
+    gethomepage.dev/description: Manga downloader
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: suwa.arr.wrenspace.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: suwayomi
+                port:
+                  name: http
