@@ -11,6 +11,7 @@ resources:
   - kapowarr.yaml
   - lazylibrarian.yaml
   - suwayomi.yaml
+  - audiobookshelf.yaml
   - stream-guard.yaml
   - qbit-queue-sort.yaml
   - qbittorrent-helmrelease.yaml

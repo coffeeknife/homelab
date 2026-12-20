@@ -1,0 +1,172 @@
+# Audiobookshelf (audiobook server/player). Standalone like kapowarr /
+# lazylibrarian / suwayomi. Library folder = the media share's audiobooks/
+# folder (mounted at /audiobooks), which is exactly where LazyLibrarian files
+# audiobooks (audio_dir=/data/audiobooks, $Author/$Title layout).
+# /config holds ABS's SQLite DB -> local-path (ABS docs advise against network
+# shares for it); /metadata (covers, cache, backups) -> vulcan-nfs.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-stack-audiobookshelf-config
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: audiobookshelf
+    app.kubernetes.io/part-of: media
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-stack-audiobookshelf-metadata
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: audiobookshelf
+    app.kubernetes.io/part-of: media
+spec:
+  storageClassName: vulcan-nfs
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audiobookshelf
+  namespace: arr-stack
+  labels:
+    app: audiobookshelf
+    app.kubernetes.io/name: audiobookshelf
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: audiobookshelf
+  template:
+    metadata:
+      labels:
+        app: audiobookshelf
+        app.kubernetes.io/name: audiobookshelf
+    spec:
+      securityContext:
+        # Same uid/gid as the rest of the stack on the media share.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: audiobookshelf
+          image: ghcr.io/advplyr/audiobookshelf:2.39.0
+          ports:
+            - name: http
+              containerPort: 13378
+          env:
+            - name: TZ
+              value: America/Chicago
+            # Non-root can't bind :80 (the image default).
+            - name: PORT
+              value: "13378"
+            # Allow embedding (organizr / homepage), like the other arr apps
+            # behind the arr-frames middleware.
+            - name: ALLOW_IFRAME
+              value: "1"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            periodSeconds: 60
+            failureThreshold: 5
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: metadata
+              mountPath: /metadata
+            - name: jellyfin-nfs-pvc
+              mountPath: /audiobooks
+              subPath: audiobooks
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: arr-stack-audiobookshelf-config
+        - name: metadata
+          persistentVolumeClaim:
+            claimName: arr-stack-audiobookshelf-metadata
+        - name: jellyfin-nfs-pvc
+          nfs:
+            server: nas.internal
+            path: "/mnt/birdpool/jellyfin/media"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audiobookshelf
+  namespace: arr-stack
+  labels:
+    app: audiobookshelf
+    app.kubernetes.io/name: audiobookshelf
+    app.kubernetes.io/part-of: media
+spec:
+  type: ClusterIP
+  selector:
+    app: audiobookshelf
+  ports:
+    - name: http
+      port: 13378
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: audiobookshelf
+  namespace: arr-stack
+  labels:
+    app: audiobookshelf
+    app.kubernetes.io/name: audiobookshelf
+    app.kubernetes.io/part-of: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-forwardauth@kubernetescrd,arr-stack-arr-frames@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: "Media"
+    gethomepage.dev/name: "Audiobookshelf"
+    gethomepage.dev/icon: audiobookshelf
+    gethomepage.dev/description: Audiobooks
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: abs.arr.wrenspace.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: audiobookshelf
+                port:
+                  name: http
