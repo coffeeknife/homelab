@@ -8,8 +8,11 @@ first, and moves them into that order with the queue-priority endpoints.
 
 It ONLY changes queue positions: it never starts, stops, pauses, deletes,
 re-tags or edits settings. If the queue is already in order it sends nothing.
-Ties (e.g. never-started torrents with no tracker data yet, which report 0)
-keep their current relative order.
+Seeders are compared in doubling buckets (0, 1, 2-3, 4-7, ... 128-255, ...):
+seed counts wobble every few minutes, and a strict sort would keep swapping
+which torrents hold the active download slots (and so start/queue them back
+and forth). Within a bucket, and for ties such as never-started torrents with
+no tracker data yet (reported as 0), the current relative order is kept.
 """
 import http.cookiejar
 import json
@@ -37,6 +40,11 @@ def seeders(t):
     return max(t.get("num_complete") or 0, t.get("num_seeds") or 0, 0)
 
 
+def bucket(t):
+    # 0 -> 0, 1 -> 1, 2-3 -> 2, 4-7 -> 3, ... (bit length of the seed count)
+    return seeders(t).bit_length()
+
+
 def main():
     if call("/api/v2/auth/login", {"username": USER, "password": PASSWORD}).strip() != "Ok.":
         print("[queue-sort] login rejected", flush=True)
@@ -51,14 +59,16 @@ def main():
         print(f"[queue-sort] {len(queued)} queued download(s); nothing to order", flush=True)
         return 0
 
-    # Stable sort: equal seeders keep their current relative order.
-    desired = sorted(queued, key=lambda t: -seeders(t))
+    # Stable sort on the bucket: same-bucket torrents keep their current order.
+    desired = sorted(queued, key=lambda t: -bucket(t))
     if [t["hash"] for t in desired] == [t["hash"] for t in queued]:
         print(f"[queue-sort] {len(queued)} queued downloads already ordered by seeders", flush=True)
         return 0
 
-    moved = sum(1 for a, b in zip(queued, desired) if a["hash"] != b["hash"])
-    print(f"[queue-sort] reordering {len(queued)} queued downloads ({moved} positions change); top 5 after:", flush=True)
+    # Torrents that move up past at least one other (the rest only shift down).
+    rank = {t["hash"]: i for i, t in enumerate(queued)}
+    moved = sum(1 for i, t in enumerate(desired) if rank[t["hash"]] > i)
+    print(f"[queue-sort] reordering {len(queued)} queued downloads ({moved} move up); top 5 after:", flush=True)
     for t in desired[:5]:
         print(f"[queue-sort]   seeders={seeders(t):<5} {t.get('name', '?')[:70]}", flush=True)
     if DRY_RUN:
