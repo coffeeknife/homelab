@@ -74,11 +74,17 @@ configMap:
       # so ABS's API, OIDC, socket and status paths bypass it and ABS's own
       # login (local or OIDC via the 'audiobookshelf' client) protects them.
       # /init (unauthenticated root-account creation) is deliberately NOT
-      # bypassed. Must precede the *.arr.wrenspace.dev rules.
-      - domain: 'abs.arr.wrenspace.dev'
+      # bypassed: it falls to the two_factor rule below.
+      - domain: 'abs.wrenspace.dev'
         resources:
           - '^(/audiobookshelf)?/(api|auth/openid|auth/refresh|login|logout|status|ping|healthcheck|socket\.io|feed|public|hls)([/?].*)?$'
         policy: bypass
+      # Everything else on abs.wrenspace.dev (web UI, /init): same as the other
+      # arr apps -- not covered by the *.arr.wrenspace.dev rules any more.
+      - domain: 'abs.wrenspace.dev'
+        policy: two_factor
+        subject:
+          - ['group:admin']
       - domain: '*.arr.wrenspace.dev'
         resources:
           - '^/api($|/.*)'
@@ -370,7 +376,7 @@ configMap:
           userinfo_signed_response_alg: 'none'
           token_endpoint_auth_method: 'client_secret_basic'  # BookStack sends an HTTP Basic header
 
-        # audiobookshelf (abs.arr.wrenspace.dev): web + mobile apps. ABS sends
+        # audiobookshelf (abs.wrenspace.dev): web + mobile apps. ABS sends
         # <subfolder>/auth/openid/callback (web) or .../mobile-redirect (apps);
         # both with and without the /audiobookshelf base path are allowed.
         # audiobookshelf://oauth is the apps' own return URI (also whitelisted
@@ -384,10 +390,10 @@ configMap:
           require_pkce: true
           pkce_challenge_method: 'S256'
           redirect_uris:
-            - 'https://abs.arr.wrenspace.dev/audiobookshelf/auth/openid/callback'
-            - 'https://abs.arr.wrenspace.dev/audiobookshelf/auth/openid/mobile-redirect'
-            - 'https://abs.arr.wrenspace.dev/auth/openid/callback'
-            - 'https://abs.arr.wrenspace.dev/auth/openid/mobile-redirect'
+            - 'https://abs.wrenspace.dev/audiobookshelf/auth/openid/callback'
+            - 'https://abs.wrenspace.dev/audiobookshelf/auth/openid/mobile-redirect'
+            - 'https://abs.wrenspace.dev/auth/openid/callback'
+            - 'https://abs.wrenspace.dev/auth/openid/mobile-redirect'
             - 'audiobookshelf://oauth'
           scopes:
             - 'openid'
