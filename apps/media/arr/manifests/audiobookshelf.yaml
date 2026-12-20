@@ -160,7 +160,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: abs.arr.wrenspace.dev
+    - host: abs.wrenspace.dev
       http:
         paths:
           - path: /
