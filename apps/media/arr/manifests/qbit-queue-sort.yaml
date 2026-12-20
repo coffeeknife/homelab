@@ -1,0 +1,70 @@
+# Every 5 minutes, orders qBittorrent's download queue by seeders (descending)
+# so the healthiest torrents get the 3 active download slots
+# (max_active_downloads=3, see values.qbit.yaml). Queue positions only — see
+# qbit-queue-sort.py. Script ships in a ConfigMap (configMapGenerator,
+# disableNameSuffixHash), so edits take effect on the next run.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: qbit-queue-sort
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: qbit-queue-sort
+    app.kubernetes.io/part-of: media
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app: qbit-queue-sort
+            app.kubernetes.io/name: qbit-queue-sort
+            app.kubernetes.io/part-of: media
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          containers:
+            - name: qbit-queue-sort
+              image: python:3.14.11-alpine
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-u", "/app/qbit-queue-sort.py"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: QBIT_URL
+                  value: "http://qbittorrent-vpn.arr-stack.svc.cluster.local:8080"
+                # "true" = log the planned order, change nothing.
+                - name: DRY_RUN
+                  value: "false"
+              envFrom:
+                # supplies QBITTORRENT_USER / QBITTORRENT_PASS
+                - secretRef:
+                    name: qbit-auth
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  cpu: 200m
+                  memory: 256Mi
+          volumes:
+            - name: script
+              configMap:
+                name: qbit-queue-sort-script

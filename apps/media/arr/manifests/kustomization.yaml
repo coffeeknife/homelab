@@ -12,6 +12,7 @@ resources:
   - lazylibrarian.yaml
   - suwayomi.yaml
   - stream-guard.yaml
+  - qbit-queue-sort.yaml
   - qbittorrent-helmrelease.yaml
   - organizr-helmrelease.yaml
   - arr-helmrelease.yaml
@@ -39,5 +40,11 @@ configMapGenerator:
     namespace: arr-stack
     files:
       - stream-guard.py
+    options:
+      disableNameSuffixHash: true
+  - name: qbit-queue-sort-script
+    namespace: arr-stack
+    files:
+      - qbit-queue-sort.py
     options:
       disableNameSuffixHash: true
