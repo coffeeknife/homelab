@@ -12,6 +12,7 @@ resources:
   - lazylibrarian.yaml
   - suwayomi.yaml
   - audiobookshelf.yaml
+  - abs-oidc-secret.yaml
   - stream-guard.yaml
   - qbit-queue-sort.yaml
   - qbittorrent-helmrelease.yaml
