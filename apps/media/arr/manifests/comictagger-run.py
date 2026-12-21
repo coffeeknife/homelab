@@ -91,7 +91,14 @@ def main():
         if done >= MAX_PER_RUN:
             log(f"per-run cap reached; remaining files wait for the next run")
             break
-        x = comicinfo(path)
+        # Kapowarr can rename/delete files between our volume listing and here
+        # (e.g. a volume deleted in its UI mid-run); skip, don't abort.
+        if not os.path.isfile(path):
+            log(f"SKIP (file no longer exists): {path}"); continue
+        try:
+            x = comicinfo(path)
+        except OSError as e:
+            log(f"SKIP (unreadable: {e}): {path}"); failed += 1; continue
         if x is None:
             log(f"SKIP (not a valid zip): {path}"); failed += 1; continue
         single = len(ids) == 1
@@ -102,10 +109,13 @@ def main():
 
         rel = os.path.relpath(path, ROOT)
         bk = os.path.join(BACKUP_DIR, rel)
-        if not DRY_RUN and not os.path.exists(bk):
-            os.makedirs(os.path.dirname(bk), exist_ok=True)
-            shutil.copy2(path, bk)
-        before = members(path)
+        try:
+            if not DRY_RUN and not os.path.exists(bk):
+                os.makedirs(os.path.dirname(bk), exist_ok=True)
+                shutil.copy2(path, bk)
+            before = members(path)
+        except OSError as e:
+            log(f"SKIP (could not back up/read: {e}): {rel}"); failed += 1; continue
 
         if single:
             rc, out = ct(["-o", "--id", str(ids[0]), "--overwrite", "-w", path])
