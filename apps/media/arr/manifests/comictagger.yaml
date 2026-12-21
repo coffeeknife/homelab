@@ -15,7 +15,7 @@ metadata:
 spec:
   # Hourly at :17; Kapowarr imports land well within the next hour.
   schedule: "17 * * * *"
-  suspend: true
+  suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3
