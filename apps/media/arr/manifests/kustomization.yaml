@@ -15,6 +15,8 @@ resources:
   - abs-oidc-secret.yaml
   - stream-guard.yaml
   - qbit-queue-sort.yaml
+  - comictagger-secret.yaml
+  - comictagger.yaml
   - qbittorrent-helmrelease.yaml
   - organizr-helmrelease.yaml
   - arr-helmrelease.yaml
@@ -48,5 +50,11 @@ configMapGenerator:
     namespace: arr-stack
     files:
       - qbit-queue-sort.py
+    options:
+      disableNameSuffixHash: true
+  - name: comictagger-script
+    namespace: arr-stack
+    files:
+      - comictagger-run.py
     options:
       disableNameSuffixHash: true

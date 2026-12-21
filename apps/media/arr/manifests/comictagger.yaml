@@ -1,0 +1,87 @@
+# Tags Kapowarr's comic imports with ComicInfo.xml from ComicVine, using the
+# exact ComicVine issue id Kapowarr already has, so every issue carries the
+# correct Series and Volume (= start year) and Kavita stops splitting series.
+# Script: comictagger-run.py (ConfigMap via configMapGenerator). Image: built
+# from ../comictagger/Dockerfile. Backups of every rewritten file:
+# /data/downloads/comictagger-backup/ (same relative path, kept).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: comictagger
+  namespace: arr-stack
+  labels:
+    app.kubernetes.io/name: comictagger
+    app.kubernetes.io/part-of: media
+spec:
+  # Hourly at :17; Kapowarr imports land well within the next hour.
+  schedule: "17 * * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3300
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: comictagger
+            app.kubernetes.io/name: comictagger
+            app.kubernetes.io/part-of: media
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            # Same uid/gid as Kapowarr's files on the media share.
+            runAsUser: 1000
+            runAsGroup: 1000
+          containers:
+            - name: comictagger
+              image: git.wrenspace.dev/wrenspace-lab/comictagger:1.5.5
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-u", "/app/comictagger-run.py"]
+              env:
+                - name: KAPOWARR_URL
+                  value: "http://kapowarr.arr-stack.svc.cluster.local:5656"
+                - name: COMICS_ROOT
+                  value: /data/comics
+                - name: BACKUP_DIR
+                  value: /data/downloads/comictagger-backup
+                # ComicVine allows ~200 requests/hour per resource; each file
+                # needs a few, and -w waits out rate limiting.
+                - name: MAX_PER_RUN
+                  value: "40"
+                - name: DRY_RUN
+                  value: "false"
+                - name: CV_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: comictagger-comicvine
+                      key: CV_API_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+                - name: jellyfin-nfs-pvc
+                  mountPath: /data
+          volumes:
+            - name: script
+              configMap:
+                name: comictagger-script
+            - name: jellyfin-nfs-pvc
+              nfs:
+                server: nas.internal
+                path: "/mnt/birdpool/jellyfin/media"
