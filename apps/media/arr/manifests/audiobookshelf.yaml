@@ -79,7 +79,8 @@ spec:
               value: "1"
           resources:
             requests:
-              cpu: 100m
+              # idles at ~1m; limit below covers scans/transcodes
+              cpu: 25m
               memory: 256Mi
             limits:
               cpu: "1"

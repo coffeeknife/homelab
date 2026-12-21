@@ -59,7 +59,9 @@ spec:
                   readOnly: true
               resources:
                 requests:
-                  cpu: 50m
+                  # ~20s every 5 min; at 50m it became unschedulable once the
+                  # node's CPU requests hit 99% (failed runs from 01:20)
+                  cpu: 10m
                   memory: 256Mi
                 limits:
                   cpu: 200m

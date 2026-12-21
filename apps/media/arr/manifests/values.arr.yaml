@@ -113,7 +113,8 @@ flaresolverr:
     tag: v3.5.2
   resources:
     requests:
-      cpu: 100m
+      # idles at ~1m; the node's CPU requests were at 99%
+      cpu: 25m
       memory: 256Mi
     limits:
       cpu: "1"
