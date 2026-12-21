@@ -101,8 +101,38 @@ prowlarr:
       - mountPath: /data
         name: jellyfin-nfs-pvc
 
+# Cloudflare-challenge solver used by Prowlarr as an indexer proxy (tag
+# "flaresolverr", applied only to indexers that fail with "Cloudflare
+# protection detected") and by Kapowarr (flaresolverr_base_url). Reached
+# in-cluster at http://arr-stack-flaresolverr.arr-stack.svc.cluster.local:8191.
+# No ingress. The chart template has no env support (defaults: UTC, info).
 flaresolverr:
-  enabled: false
+  enabled: true
+  image:
+    repository: ghcr.io/flaresolverr/flaresolverr
+    tag: v3.5.2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      # headless Chromium per solve
+      memory: 1536Mi
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8191
+    initialDelaySeconds: 30
+    periodSeconds: 60
+    timeoutSeconds: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 8191
+    initialDelaySeconds: 10
+    periodSeconds: 30
+    timeoutSeconds: 10
 
 # servarr chart 1.5.2 renamed `jellyseerr` to `seerr`. The chart no longer
 # reads the `jellyseerr:` block below (resources, ingress, persistence are all
